@@ -17,6 +17,43 @@ import f5_cccl.service.validation as validation
 import f5_cccl.exceptions as cccl_exc
 import json
 import jsonschema
+import pytest
+
+
+@pytest.mark.parametrize("schema_path, path, valid", [
+    (validation.DEFAULT_LTM_SCHEMA,
+     ("l7RuleType", "properties", "actions", "items"),
+     {"forward": True, "select": True}),
+    (validation.DEFAULT_LTM_SCHEMA,
+     ("l7RuleType", "properties", "conditions", "items"),
+     {"httpHost": True, "host": True, "values": ["example.com"]}),
+    (validation.DEFAULT_LTM_SCHEMA,
+     ("l7PolicyType", "properties", "rules", "items"), {"name": "rule"}),
+    (validation.DEFAULT_LTM_SCHEMA,
+     ("poolType", "properties", "members", "items"),
+     {"address": "192.0.2.1", "port": 80}),
+    (validation.DEFAULT_LTM_SCHEMA,
+     ("iAppType", "properties", "poolMemberTable", "members", "items"),
+     {"address": "192.0.2.1", "port": 80}),
+    (validation.DEFAULT_LTM_SCHEMA,
+     ("internalDataGroupType", "properties", "records", "items"),
+     {"name": "record"}),
+    (validation.DEFAULT_NET_SCHEMA,
+     ("fdbTunnelType", "properties", "records", "items"),
+     {"name": "00:11:22:33:44:55", "endpoint": "192.0.2.1"}),
+])
+def test_nested_schema_references(schema_path, path, valid):
+    schema = validation.read_yaml_or_json(schema_path)
+    item_schema = schema["definitions"]
+    for key in path:
+        item_schema = item_schema[key]
+    validator = jsonschema.Draft4Validator({
+        "$schema": schema["$schema"],
+        "definitions": schema["definitions"],
+        "items": item_schema,
+    })
+    assert validator.is_valid([valid])
+    assert not validator.is_valid([{}])
 
 
 def validate(validator, services):
